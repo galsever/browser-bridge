@@ -192,7 +192,7 @@ export async function discoverRuntimeCapabilities(
       status,
       reason,
     });
-    if (excludedMethod(method)) return answer('unavailable', 'excluded_from_build');
+    if (excludedMethod(method, raw)) return answer('unavailable', 'excluded_from_build');
     if (!entry.tab && !method.startsWith('tabs.')) return answer('unknown', 'not_tab_scoped');
     if (restricted && !method.startsWith('tabs.') && !method.startsWith('navigation.'))
       return answer('unavailable', 'restricted_page');

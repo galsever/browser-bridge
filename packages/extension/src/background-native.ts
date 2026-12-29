@@ -5,6 +5,7 @@ import {
   getSupportedProtocolVersions,
 } from '../../../protocol/src/index.js';
 import { createNativePortMessageListener } from './background-bridge.js';
+import { leanBuild } from './build-features.js';
 import { getBrowserName } from './background-browser.js';
 import { getErrorMessage } from './background-helpers.js';
 import {
@@ -196,7 +197,7 @@ export function sendIdentity(
           windowAccessUpdates: true,
           windowActions: true,
           mutationScheduling: true,
-          tokenEstimates: true,
+          tokenEstimates: !leanBuild,
           ...(enableUpdateChecks && typeof chromeObj.runtime?.requestUpdateCheck === 'function'
             ? { extensionUpdateChecks: true }
             : {}),
@@ -715,7 +716,7 @@ when it has recovered without requiring another connect/disconnect event. */
         candidatePort.postMessage({
           type: 'host.identity',
           mutationScheduling: true,
-          tokenEstimates: true,
+          tokenEstimates: !leanBuild,
         });
       } catch {
         // A disconnected port is handled by onDisconnect above.

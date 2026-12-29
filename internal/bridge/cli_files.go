@@ -151,8 +151,14 @@ func runFileCLI(ctx context.Context, c config, args []string) (runErr error) {
 	case "screenshot":
 		return screenshotCLI(ctx, call, rest)
 	case "har":
+		if leanBuild {
+			return errors.New("HAR export is unavailable in BBX Lean")
+		}
 		return harCLI(ctx, call, rest)
 	case "record":
+		if leanBuild {
+			return errors.New("recording is unavailable in BBX Lean")
+		}
 		if route.number("tab_id") == 0 || len(rest) != 2 {
 			return errors.New("usage: bbx record --tab <id> <options-json> <out.json|out.html|out.mp4>")
 		}
@@ -171,6 +177,9 @@ func runFileCLI(ctx context.Context, c config, args []string) (runErr error) {
 		result["ok"] = value(true)
 		return printFileSummary(ctx, result)
 	case "replay":
+		if leanBuild {
+			return errors.New("replay is unavailable in BBX Lean")
+		}
 		if len(rest) != 2 {
 			return errors.New("usage: bbx replay <journalId|recording-file> <out.html|out.json|out.mp4>")
 		}

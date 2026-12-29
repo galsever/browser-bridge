@@ -1603,7 +1603,7 @@ function attachTabRouting(request: BridgeRequest, response: BridgeResponse): Bri
 /** Resolve one bridge request into a structured response. */
 async function dispatchBridgeRequest(request: BridgeRequest): Promise<BridgeResponse> {
   requestLifetimes.guard(request.id, request.meta?.deadline_ms)();
-  if (excludedMethod(request.method))
+  if (excludedMethod(request.method, request.params))
     throw new BridgeError(ERROR_CODES.INVALID_REQUEST, 'Unavailable in BBX Lean');
   if (request.method === 'viewport.resize') {
     const target = await resolveRequestTarget(request);

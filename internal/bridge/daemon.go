@@ -336,7 +336,9 @@ func runDaemon(ctx context.Context, c config) error {
 						d.artifacts.prune()
 						// Expired journals (up to 256 MiB) are removed on schedule
 						// too, not only when another journal is written or read.
-						_, _, _ = d.recordings.prune()
+						if !leanBuild {
+							_, _, _ = d.recordings.prune()
+						}
 						return func() { d.storagePruning = false }
 					})
 				}
@@ -369,10 +371,12 @@ func runDaemon(ctx context.Context, c config) error {
 	}()
 	// Register this defer after native cleanup so HTTP admission and owners
 	// stop before native peer workers are drained.
-	httpConfig := c
-	httpConfig.token = agent
-	stopHTTP := startDaemonMCPHTTP(ctx, httpConfig)
-	defer stopHTTP()
+	if !leanBuild {
+		httpConfig := c
+		httpConfig.token = agent
+		stopHTTP := startDaemonMCPHTTP(ctx, httpConfig)
+		defer stopHTTP()
+	}
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
@@ -606,7 +610,7 @@ func (d *daemon) identity(p *peer, message object) {
 	if message.boolean("mutationScheduling") {
 		p.identity["mutationScheduling"] = value(true)
 	}
-	if message.boolean("tokenEstimates") {
+	if !leanBuild && message.boolean("tokenEstimates") {
 		p.identity["tokenEstimates"] = value(true)
 	}
 	if _, err := updateParseVersion(message.text("extensionVersion")); err == nil {
@@ -762,7 +766,9 @@ func (d *daemon) handleEnvelope(p *peer, message, body object) {
 	case "extension.artifact.begin", "extension.artifact.chunk", "extension.artifact.commit":
 		d.artifactMessage(p, message)
 	case "extension.journal.begin", "extension.journal.append":
-		d.journalMessage(p, message)
+		if !leanBuild {
+			d.journalMessage(p, message)
+		}
 	case "log":
 		d.pushServiceLog(message.object("entry"))
 	case "extension.activity":
@@ -845,6 +851,10 @@ func (d *daemon) route(p *peer, request object) {
 	}
 	if _, ok := catalog.Methods[method]; !ok {
 		p.respond(failure(id, "INVALID_REQUEST", unknownMethodMessage(method)))
+		return
+	}
+	if leanBuild && method == "page.get_console" && params.boolean("resolveSources") {
+		p.respond(failure(id, "INVALID_REQUEST", "Source maps are unavailable in BBX Lean."))
 		return
 	}
 	meta, err := optionalObject(request, "meta")
@@ -1423,7 +1433,7 @@ func (d *daemon) initServices() {
 	if d.artifacts == nil {
 		d.artifacts = newArtifactStore(filepath.Join(d.config.home, "artifacts"))
 	}
-	if d.recordings == nil {
+	if !leanBuild && d.recordings == nil {
 		d.recordings = newRecordingStore(filepath.Join(d.config.home, "recordings"))
 	}
 	if d.baselines == nil {
@@ -1507,12 +1517,14 @@ func (d *daemon) localStorageResponse(owner string, request, params object) obje
 			err = serviceFailure("INVALID_REQUEST", "Invalid read range.")
 		} else if method == "artifact.read" {
 			result, err = d.artifacts.read(params.text("artifactId"), owner, offset, limit)
-		} else {
+		} else if !leanBuild {
 			result, err = d.recordings.read(params.text("journalId"), offset, limit)
 			fallback = "ARTIFACT_NOT_FOUND"
 		}
 	case "session.journal_delete":
-		result, err = d.recordings.delete(params.text("journalId"))
+		if !leanBuild {
+			result, err = d.recordings.delete(params.text("journalId"))
+		}
 		fallback = "ARTIFACT_NOT_FOUND"
 	}
 	if err != nil && fallback == "ARTIFACT_NOT_FOUND" {

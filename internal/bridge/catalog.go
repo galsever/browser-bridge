@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"sort"
+	"strings"
 )
 
 //go:embed generated/catalog.json.gz
@@ -39,6 +40,16 @@ func init() {
 	}
 	if version == "0.0.0-dev" {
 		version = catalog.Version
+	}
+	if leanBuild {
+		for method := range catalog.Methods {
+			if strings.HasPrefix(method, "session.") || strings.HasPrefix(method, "emulation.") ||
+				strings.HasPrefix(method, "webmcp.") || method == "network.export_har" ||
+				method == "page.extract_content" || method == "setup.install" {
+				delete(catalog.Methods, method)
+				delete(catalog.MethodInputs, method)
+			}
+		}
 	}
 }
 

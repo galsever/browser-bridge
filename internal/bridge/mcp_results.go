@@ -16,7 +16,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/koltyakov/browser-bridge/internal/protocol"
-	"github.com/koltyakov/browser-bridge/internal/tokenizer"
 )
 
 func mcpCost(tokens int) string {
@@ -50,13 +49,13 @@ func mcpMethodResult(method, summary string, structured object, isError bool, im
 	if isError {
 		result["isError"] = value(true)
 	}
-	if !privateEstimate(method) {
+	if !leanBuild && !privateEstimate(method) {
 		// Every token consumes at least one byte. Small responses can skip the
 		// tokenizer unless Activity requests their counts after delivery.
 		data := mcpTextJSON(content, structured, isError)
 		structured = mcpClone(structured)
 		if len(data) > mcpMetaTokenFloor {
-			if tokens := tokenizer.Count(string(data)); tokens > mcpMetaTokenFloor {
+			if tokens := countTextTokens(string(data)); tokens > mcpMetaTokenFloor {
 				structured["deliveredTokens"], structured["deliveredCostClass"] = value(tokens), value(mcpCost(tokens))
 				structured["tokenEstimate"] = value("o200k_base")
 			}

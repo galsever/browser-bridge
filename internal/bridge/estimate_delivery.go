@@ -98,6 +98,9 @@ func (report *tokenDelivery) send(text, image int) {
 }
 
 func (report *tokenDelivery) complete(result object) {
+	if leanBuild {
+		return
+	}
 	if report.client != nil {
 		report.send(deliveredTokens(result))
 	}

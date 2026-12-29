@@ -29,10 +29,12 @@ close shared tabs, navigate across domains, and read response bodies and
 IndexedDB records. Agent-created tabs close when done. The maximum number of
 open agent tabs defaults to 10 and remains adjustable.
 
-Lean disables the agent installers, automatic native update and forwarding,
-session recording and replay controls, HAR export and WebMCP. Ordinary network
-inspection remains. The common protocol catalog still lists optional methods.
-Use runtime capabilities to check availability. Update by rebuilding the fork.
+Lean omits the text tokenizer, recording and replay export, article extraction,
+source map resolution, device emulation, HTTP MCP server and legacy panel assets.
+Use standard input/output for MCP and the existing remote proxy for CLI connections.
+Ordinary page text, network inspection, console logs and screenshots remain available.
+Lean also disables agent installers, native updates and forwarding, HAR export
+and WebMCP. Update by rebuilding the fork.
 
 The Windows x64 bundle contains an unsigned build. Keep the unpacked extension
 and executable in a stable location. In a separate test environment, load
@@ -51,4 +53,5 @@ BBX_NATIVE_EXECUTABLE="$PWD/dist/lean/bbx" node --import tsx --test tests/live/l
 ```
 
 The test uses a disposable profile, local fixture, isolated native host and
-two clients. It checks concurrent reads, private-tab denial and revocation.
+two clients. It checks CLI and stdio MCP access, screenshots, network and
+console inspection, excluded methods, concurrent reads, private-tab denial and revocation.

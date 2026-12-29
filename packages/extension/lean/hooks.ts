@@ -10,6 +10,14 @@ function unavailable(): never {
 async function clear() {}
 
 export const pageRecorder = unavailable;
+export const readTabLoadedScripts = unavailable;
+export const createSourceResolver = () => ({ clear: idle, resolve: unavailable });
+export const createEmulationController = () => ({
+  detached: idle,
+  reset: clear,
+  status: () => ({ pendingReset: [] }),
+  apply: unavailable,
+});
 export const buildHar = unavailable;
 export const createRecordingRequestHandler = () => unavailable;
 export const createRecordingController = () => ({

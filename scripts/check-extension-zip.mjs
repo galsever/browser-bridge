@@ -12,7 +12,8 @@ import { readZipEntry } from './extension-zip.mjs';
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const distDir = path.join(repoRoot, 'dist');
+const lean = process.argv.includes('--lean');
+const distDir = path.join(repoRoot, 'dist', lean ? 'lean' : '');
 const { version } = resolveVersion({ root: repoRoot });
 const zipPath = path.join(distDir, `browser-bridge-extension-v${version}.zip`);
 const entries = await listZipEntries(zipPath);
@@ -33,13 +34,15 @@ for (const requiredEntry of [
   'ui/sidepanel.html',
   'ui/sidepanel.js',
   'protocol/index.js',
-  'vendor/trace-mapping.js',
-  'vendor/trace-mapping.LICENSE.txt',
+  ...(lean ? [] : ['vendor/trace-mapping.js', 'vendor/trace-mapping.LICENSE.txt']),
 ]) {
   if (!entries.includes(requiredEntry)) {
     throw new Error(`Missing required file in ${path.basename(zipPath)}: ${requiredEntry}`);
   }
 }
+
+if (lean && entries.some((entry) => /^(vendor\/|ui\/webmcp-approval|assets\/.*\.svg$)/.test(entry)))
+  throw new Error('Lean package contains an excluded vendor or legacy UI asset');
 
 const buildInfo = await readZipEntry(zipPath, 'src/build-info.js');
 const packedManifest = /** @type {unknown} */ (

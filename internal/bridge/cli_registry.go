@@ -147,9 +147,22 @@ var cliCommands = []cliCommandDefinition{
 	{name: "--bridge-daemon", localOnly: true}, {name: "--native-host", localOnly: true},
 }
 
-// mcpCommandUsage lists exactly the `bbx mcp` subcommands run dispatches.
-// Help and the dispatcher's usage error share it so they cannot drift.
-const mcpCommandUsage = "mcp serve | mcp http-status"
+func init() {
+	if !leanBuild {
+		return
+	}
+	kept := cliCommands[:0]
+	for _, command := range cliCommands {
+		switch command.name {
+		case "har", "record", "replay":
+			continue
+		case "console":
+			command.usage = "console [level]"
+		}
+		kept = append(kept, command)
+	}
+	cliCommands = kept
+}
 
 func cliCommandByName(name string) *cliCommandDefinition {
 	for i := range cliCommands {

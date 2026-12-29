@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { isolatedBridgeEnv, nativeExecutable, runCli } from '../_helpers/runCli.ts';
 import { ChaosHarness } from './chaos-harness.ts';
+import { object } from '../_helpers/chromePipe.ts';
 
 test(
   'lean Chrome keeps two shared tabs usable and excludes the private tab',
@@ -55,6 +59,36 @@ test(
     await click('#done');
     await click('#bridge-toggle');
     await waitForPanel("toggle.textContent==='Stop sharing this tab'");
+    const env = { ...isolatedBridgeEnv(process.env), HOME: h.root, BROWSER_BRIDGE_HOME: h.home };
+    const help = await runCli({ args: ['--help'], env });
+    assert.equal(help.status, 0);
+    assert.doesNotMatch(help.stdout, /http-status|\breplay\b|\brecord\b|--resolve/);
+    const cli = await runCli({ args: ['call', '--tab', String(first), 'page.get_state'], env });
+    assert.equal(cli.status, 0, cli.stderr);
+    const mcp = new Client({ name: 'bbx-lean-test', version: '1.0.0' });
+    await mcp.connect(
+      new StdioClientTransport({
+        command: nativeExecutable,
+        args: ['mcp', 'serve'],
+        env: Object.fromEntries(
+          Object.entries(env).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string'
+          )
+        ),
+        stderr: 'pipe',
+      })
+    );
+    try {
+      const state = await mcp.callTool({
+        name: 'browser_call',
+        arguments: { method: 'page.get_state', tabId: first },
+      });
+      const structured = object(state.structuredContent);
+      assert.equal(structured.ok, true, JSON.stringify(state.content));
+      assert.equal(structured.tokenEstimate, undefined);
+    } finally {
+      await mcp.close();
+    }
     const open = async () =>
       Number(
         await h.uiEvaluate(
@@ -65,6 +99,28 @@ test(
     const third = await open();
     const a = await h.connect();
     const b = await h.connect();
+    for (const method of ['page.get_console', 'page.get_network', 'page.get_text'] as const) {
+      const response = await a.request({ method, params: {}, tab_id: first }, 5000);
+      assert.equal(response.ok, true, JSON.stringify(response.error));
+    }
+    const shot = await a.request(
+      {
+        method: 'screenshot.capture_region',
+        params: { x: 0, y: 0, width: 40, height: 40, scale: 1, format: 'png', delivery: 'inline' },
+        tab_id: first,
+      },
+      10000
+    );
+    assert.equal(shot.ok, true, JSON.stringify(shot.error));
+    for (const method of ['session.start', 'emulation.status', 'page.extract_content'] as const) {
+      const response = await a.request({ method, params: {}, tab_id: first }, 5000);
+      assert.equal(response.error?.code, 'INVALID_REQUEST', method);
+    }
+    const maps = await a.request(
+      { method: 'page.get_console', params: { resolveSources: true }, tab_id: first },
+      5000
+    );
+    assert.equal(maps.error?.code, 'INVALID_REQUEST');
     const read = (client: typeof a, id: number) =>
       client.request({ method: 'page.get_state', params: {}, tab_id: id }, 5000);
     assert.equal((await read(a, first)).ok, true);

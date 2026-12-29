@@ -131,7 +131,7 @@ func run(ctx context.Context, args []string) error {
 	case "doctor":
 		return doctorCLI(ctx, c, args[1:])
 	case "mcp":
-		if len(args) == 2 && args[1] == "http-status" {
+		if !leanBuild && len(args) == 2 && args[1] == "http-status" {
 			return mcpHTTPStatus(c)
 		}
 		if len(args) != 2 || args[1] != "serve" {

@@ -95,7 +95,7 @@ async function stageExtension() {
       entryPoints[`${outputDirectory}/${path.basename(file, '.ts')}`] = path.join(directory, file);
     }
     for (const file of files.filter((file) => /\.(html|css)$/.test(file))) {
-      if (lean && outputDirectory === 'ui' && file.startsWith('sidepanel.')) continue;
+      if (lean && outputDirectory === 'ui' && /^(sidepanel|webmcp-approval)\./.test(file)) continue;
       await copyIntoStage(path.join(directory, file), path.join(outputDirectory, file));
     }
   }
@@ -121,6 +121,7 @@ async function stageExtension() {
       'panel-controls',
       'panel-examples',
       'panel-wildlife',
+      'webmcp-approval',
     ])
       delete entryPoints[`ui/${name}`];
     entryPoints['ui/sidepanel'] = 'packages/extension/lean/sidepanel.ts';
@@ -143,7 +144,7 @@ async function stageExtension() {
             builder.onLoad(
               {
                 filter:
-                  /[\\/](background-recording(-requests)?|background-webmcp|background-extension-update|recording-journal|page-recorder|background-har)\.ts$/,
+                  /[\\/](background-recording(-requests)?|background-webmcp|background-extension-update|recording-journal|page-recorder|background-har|background-source-maps|background-emulation)\.ts$/,
               },
               () => ({
                 contents: "export * from '../src/lean-hooks.js';",
@@ -177,8 +178,13 @@ async function stageExtension() {
     sourcemap: buildOnly ? 'linked' : false,
     tsconfigRaw: { compilerOptions: { useDefineForClassFields: true, verbatimModuleSyntax: true } },
   });
-  await stageVendoredModules();
-  await copyIntoStage(path.join('packages', 'extension', 'assets'), 'assets');
+  if (lean) {
+    for (const icon of new Set(Object.values(manifest.icons ?? {})))
+      await copyIntoStage(path.join('packages', 'extension', icon), icon);
+  } else {
+    await stageVendoredModules();
+    await copyIntoStage(path.join('packages', 'extension', 'assets'), 'assets');
+  }
   await copyIntoStage('LICENSE');
   const hash = createHash('sha256');
   /** @param {string} directory */

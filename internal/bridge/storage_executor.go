@@ -83,6 +83,9 @@ func (d *daemon) cleanupArtifacts(request, owner, extension string, preserve boo
 }
 
 func (d *daemon) disconnectRecordings(extension string) {
+	if leanBuild {
+		return
+	}
 	d.store(0, true, func() func() { d.recordings.disconnect(extension); return nil })
 }
 

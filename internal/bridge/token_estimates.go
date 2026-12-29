@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
-
-	"github.com/koltyakov/browser-bridge/internal/tokenizer"
 )
 
 // These operations deliberately exclude even derived sizes from Activity.
@@ -84,21 +82,21 @@ func deliveredTokens(result object) (int, int) {
 	delete(structured, "estimatedImageTokens")
 	var content []object
 	_ = json.Unmarshal(result["content"], &content)
-	return tokenizer.Count(string(mcpTextJSON(content, structured, result.boolean("isError")))), images
+	return countTextTokens(string(mcpTextJSON(content, structured, result.boolean("isError")))), images
 }
 
 // A batch item is the final, compacted view, including routing and warnings.
 // The shared envelope belongs to the batch, not to any individual item.
 func estimateBatchItem(item object, cli bool) int {
 	delete(item, "approxTokens")
-	if privateEstimate(item.text("method")) {
+	if leanBuild || privateEstimate(item.text("method")) {
 		return 0
 	}
 	data := value(item)
 	if cli {
 		data = cliJSON(data, true)
 	}
-	count := tokenizer.Count(string(data))
+	count := countTextTokens(string(data))
 	item["approxTokens"] = value(count)
 	return count
 }
@@ -114,7 +112,7 @@ type estimatedCLIWriter struct {
 
 func (w estimatedCLIWriter) Write(data []byte) (int, error) {
 	n, err := w.out.Write(data)
-	if err == nil && n == len(data) && !privateEstimate(w.method) {
+	if !leanBuild && err == nil && n == len(data) && !privateEstimate(w.method) {
 		w.report.send(cliOutputTokens(data, w.method, w.raw))
 	}
 	return n, err
@@ -123,7 +121,7 @@ func (w estimatedCLIWriter) Write(data []byte) (int, error) {
 func cliOutputTokens(data []byte, method string, raw bool) (int, int) {
 	chunk := method == "artifact.read" || method == "session.journal_read"
 	if !strings.HasPrefix(method, "screenshot.") && !chunk {
-		return tokenizer.Count(strings.TrimSuffix(string(data), "\n")), 0
+		return countTextTokens(strings.TrimSuffix(string(data), "\n")), 0
 	}
 	out := cliRecord(data)
 	result := out
@@ -150,5 +148,5 @@ func cliOutputTokens(data []byte, method string, raw bool) (int, int) {
 	if !raw && result != nil {
 		out["evidence"] = value(result)
 	}
-	return tokenizer.Count(string(rawObject(out))), images
+	return countTextTokens(string(rawObject(out))), images
 }

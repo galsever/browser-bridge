@@ -1,3 +1,5 @@
+//go:build !bbxlean
+
 package bridge
 
 import (
