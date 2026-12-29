@@ -17,6 +17,42 @@ let port: chrome.runtime.Port;
 let connected = false;
 let pending: ReturnType<typeof setTimeout> | undefined;
 
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const themes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mode]'));
+function syncTheme() {
+  const saved = localStorage.getItem('bbx-theme');
+  const mode = saved === 'dark' || saved === 'light' ? saved : 'system';
+  document.documentElement.dataset.theme =
+    mode === 'system' ? (dark.matches ? 'dark' : 'light') : mode;
+  themes.forEach((item, index) => {
+    const active = item.dataset.mode === mode;
+    item.setAttribute('aria-pressed', String(active));
+    if (active) el('theme').style.setProperty('--offset', index * 100 + '%');
+  });
+}
+for (const item of themes)
+  item.onclick = () => {
+    localStorage.setItem('bbx-theme', item.dataset.mode!);
+    syncTheme();
+  };
+dark.addEventListener('change', syncTheme);
+window.addEventListener('storage', syncTheme);
+syncTheme();
+
+function move(node: HTMLElement, from: Keyframe, duration = 235) {
+  if (reduced.matches) return;
+  node
+    .getAnimations()
+    .filter((animation) => animation.id === 'bbx-enter')
+    .forEach((animation) => animation.cancel());
+  node.animate([from, { transform: 'none', opacity: 1 }], {
+    id: 'bbx-enter',
+    duration,
+    easing: 'cubic-bezier(.2,.8,.2,1)',
+  });
+}
+
 function notice(id: string, message = '') {
   el(id).textContent = message;
   el(id).hidden = !message;
@@ -26,7 +62,8 @@ function showSettings(open: boolean) {
   main.hidden = open;
   el('options').hidden = !open;
   settings.setAttribute('aria-expanded', String(open));
-  if (!open) settings.focus();
+  move(open ? el('options') : main, { opacity: 0, transform: `translateX(${open ? 17 : -17}px)` });
+  (open ? button('done') : settings).focus({ preventScroll: true });
 }
 settings.onclick = () => showSettings(!main.hidden);
 button('done').onclick = () => showSettings(false);
@@ -50,6 +87,7 @@ limit.onchange = () => {
 function updateButtons() {
   const tab = snapshot?.currentTab;
   toggle.disabled = !!pending || !tab || (!tab.enabled && (tab.restricted || !connected));
+  toggle.setAttribute('aria-busy', String(!!pending));
   whole.disabled =
     !!pending || !tab || !connected || tab.restricted || (tab.enabled && !tab.accessScope);
 }
@@ -104,9 +142,12 @@ function site(url: string, title: string) {
 let sharedKey = '';
 function renderShared(state: UiSnapshot) {
   const ids = (state.sharedTabIds ?? []).filter((id) => id !== state.currentTab?.tabId);
-  el('others').hidden = !ids.length;
   const key = ids.join(',');
   if (key === sharedKey) return;
+  const old = sharedKey.split(',');
+  const before = el('activity').offsetTop;
+  el('others').hidden = !ids.length;
+  if (ids.length && !sharedKey) move(el('others'), { opacity: 0, transform: 'translateY(-7px)' });
   sharedKey = key;
   el('shared').replaceChildren(
     ...ids.map((id) => {
@@ -127,39 +168,69 @@ function renderShared(state: UiSnapshot) {
         })
         .catch(() => row.remove());
       row.append(name, stop);
+      if (!old.includes(String(id))) move(row, { opacity: 0, transform: 'translateY(-5px)' });
       return row;
     })
   );
+  const dy = before - el('activity').offsetTop;
+  if (dy && !main.hidden)
+    move(el('activity'), { opacity: 0, transform: `translateY(${Math.max(-18, dy)}px)` });
 }
 
+let logKey = '';
 function renderActivity(state: UiSnapshot) {
   const log = el('log');
   const entries = state.actionLog.filter((item) => item.method !== 'health.ping').slice(0, 12);
   el('clear').hidden = !entries.length;
-  const expanded = log.querySelector('details[open]')?.id;
-  log.replaceChildren(
-    ...entries.map((entry) => {
-      const details = document.createElement('details');
-      details.id = 'entry-' + entry.id;
-      details.open = details.id === expanded;
-      details.classList.toggle('failed', !entry.ok);
-      const summary = document.createElement('summary');
-      const method = document.createElement('span');
-      method.textContent = entry.method;
-      const time = document.createElement('time');
-      time.textContent = new Date(entry.at).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-      });
-      summary.append(method, time);
-      const info = document.createElement('p');
-      info.textContent = (entry.ok ? 'Completed' : 'Failed') + ' · ' + entry.summary;
-      details.append(summary, info);
-      return details;
-    })
-  );
+  const key = JSON.stringify(entries.map((e) => [e.id, e.ok, e.summary, e.at]));
+  if (key === logKey) return;
+  logKey = key;
+  const existing = new Map(Array.from(log.querySelectorAll('details'), (node) => [node.id, node]));
+  if (!existing.size) log.replaceChildren();
+  const first = log.firstElementChild;
+  const top = first?.getBoundingClientRect().top;
+  entries.forEach((entry, index) => {
+    const id = 'entry-' + entry.id;
+    const found = existing.get(id);
+    if (found) {
+      existing.delete(id);
+      found.classList.toggle('failed', !entry.ok);
+      found.querySelector('p')!.textContent =
+        (entry.ok ? 'Completed' : 'Failed') + ' · ' + entry.summary;
+      if (log.children[index] !== found) log.insertBefore(found, log.children[index] ?? null);
+      return;
+    }
+    const details = document.createElement('details');
+    details.id = id;
+    details.classList.toggle('failed', !entry.ok);
+    const summary = document.createElement('summary');
+    const method = document.createElement('span');
+    method.textContent = entry.method;
+    const time = document.createElement('time');
+    time.textContent = new Date(entry.at).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    summary.append(method, time);
+    const info = document.createElement('p');
+    info.textContent = (entry.ok ? 'Completed' : 'Failed') + ' · ' + entry.summary;
+    details.append(summary, info);
+    details.ontoggle = () => {
+      if (details.open) move(info, { opacity: 0, transform: 'translateY(-4px)' }, 170);
+    };
+    log.insertBefore(details, log.children[index] ?? null);
+    if (index === 0) move(details, { opacity: 0, transform: 'translateY(-7px)' });
+  });
+  existing.forEach((node) => node.remove());
+  if (first instanceof HTMLElement && first.isConnected && top !== undefined) {
+    const dy = top - first.getBoundingClientRect().top;
+    if (dy)
+      for (const child of log.children)
+        if (child instanceof HTMLElement && child !== log.firstElementChild)
+          move(child, { transform: `translateY(${dy}px)` });
+  }
   if (!entries.length) log.textContent = 'No actions on this tab yet.';
 }
 function status(live: boolean, error?: string) {
@@ -172,10 +243,16 @@ function status(live: boolean, error?: string) {
   updateButtons();
 }
 function render(state: UiSnapshot) {
+  const previous = snapshot?.currentTab;
   snapshot = state;
   status(state.nativeConnected, state.nativeError);
   finish();
   const tab = state.currentTab;
+  el('current').dataset.shared = String(!!tab?.enabled);
+  if (tab && previous?.tabId !== tab.tabId)
+    move(el('identity'), { opacity: 0, transform: 'translateY(6px)' });
+  else if (previous?.enabled !== tab?.enabled)
+    move(el('description'), { opacity: 0, transform: 'translateY(3px)' });
   const replacesWindow = state.otherEnabledWindows?.some((w) => w.extensionId === 'local');
   toggle.dataset.tabId = String(tab?.tabId ?? '');
   const windowShared = tab?.enabled && !tab.accessScope;
@@ -189,10 +266,10 @@ function render(state: UiSnapshot) {
       : derived
         ? 'This tab inherits access. Stopping ends sharing for this window.'
         : tab.enabled
-          ? 'Connected agents have full access to this tab.'
+          ? 'Agents have full access to this tab and tabs opened from here.'
           : tab.restricted
             ? 'Chrome blocks access to this page.'
-            : 'Give agents full access to this tab, tabs opened from here and tabs they create.';
+            : 'Full access to this tab, tabs opened from it and tabs agents create.';
   el('description').textContent =
     (tab?.accessRequested ? getAccessRequestDetail(tab.accessRequestContext) + ' ' : '') +
     description +

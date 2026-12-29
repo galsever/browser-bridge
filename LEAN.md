@@ -6,6 +6,11 @@ The regular build still includes the upstream tools.
 
 ## Sharing two tabs
 
+The panel follows the system theme by default. Choose Light or Dark in Settings
+to override it for this profile. Animations follow the system reduced-motion
+preference. Geist Latin is bundled locally from `@fontsource-variable/geist`
+6.0.1 with the SIL Open Font License in `assets/Geist-OFL.txt`.
+
 1. In one Chrome window, open BBX on the first tab. Choose **Share this tab**.
    The settings button also offers **Share entire window**.
 2. Switch to the second tab and choose **Share this tab**. The first tab

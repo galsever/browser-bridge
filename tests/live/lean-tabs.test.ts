@@ -40,6 +40,19 @@ test(
     await waitForPanel("toggle.textContent==='Share this tab' && !toggle.disabled");
     await click('#settings');
     assert.equal(await h.uiEvaluate("document.querySelector('#options').hidden"), false);
+    assert.equal(
+      await h.uiEvaluate("document.fonts.load('650 26px Geist').then(fonts=>fonts.length)"),
+      1
+    );
+    for (const mode of ['light', 'dark', 'system']) {
+      await click(`[data-mode="${mode}"]`);
+      assert.equal(
+        await h.uiEvaluate("document.querySelector('#theme [aria-pressed=true]').dataset.mode"),
+        mode
+      );
+      if (mode !== 'system')
+        assert.equal(await h.uiEvaluate('document.documentElement.dataset.theme'), mode);
+    }
     const permissions =
       await h.uiEvaluate(`(await import('../src/access-settings.js')).normalizeAccessSettings({
       allowCreatingTabs:false, allowClosingUserTabs:false, allowSwitchingActiveTabs:false,
@@ -59,6 +72,7 @@ test(
     await click('#done');
     await click('#bridge-toggle');
     await waitForPanel("toggle.textContent==='Stop sharing this tab'");
+    assert.equal(await h.uiEvaluate("document.querySelector('#current').dataset.shared"), 'true');
     const env = { ...isolatedBridgeEnv(process.env), HOME: h.root, BROWSER_BRIDGE_HOME: h.home };
     const help = await runCli({ args: ['--help'], env });
     assert.equal(help.status, 0);

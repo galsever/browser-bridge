@@ -179,6 +179,7 @@ async function stageExtension() {
     tsconfigRaw: { compilerOptions: { useDefineForClassFields: true, verbatimModuleSyntax: true } },
   });
   if (lean) {
+    await copyIntoStage('packages/extension/lean/assets', 'assets');
     for (const icon of new Set(Object.values(manifest.icons ?? {})))
       await copyIntoStage(path.join('packages', 'extension', icon), icon);
   } else {

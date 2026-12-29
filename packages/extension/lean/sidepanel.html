@@ -8,7 +8,20 @@
   </head>
   <body>
     <header>
-      <img src="../assets/icon-48.png" width="23" height="23" alt="" />
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M5 5.5 19 11 8 19 5 5.5Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+        />
+        <g fill="currentColor">
+          <circle cx="5" cy="5.5" r="4.3" />
+          <circle cx="19" cy="11" r="4.3" />
+          <circle cx="8" cy="19" r="4.3" />
+        </g>
+      </svg>
       <strong>BBX</strong>
       <span id="connection" role="status">Connecting</span>
       <button
@@ -36,10 +49,28 @@
     <p id="proxy" hidden></p>
     <button id="retry" hidden>Reconnect</button>
     <main>
-      <section>
-        <h1 id="site">Current tab</h1>
-        <p id="description"></p>
-        <button id="bridge-toggle" disabled>Share this tab</button>
+      <section id="current">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 142 96" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <g class="back-tab"><rect x="41" y="12" width="80" height="57" rx="9" /></g>
+            <g class="front-tab">
+              <rect x="23" y="21" width="83" height="58" rx="9" />
+              <path d="M24 37h81" />
+              <path d="M32 29h.1m5 0h.1m5 0h.1" stroke-width="3" />
+              <path d="M36 50h32m-32 8h46m-46 8h22" stroke-width="3.5" />
+            </g>
+            <path class="pointer" d="M88 51l28 12-12 4 9 12-6 4-9-13-7 10Z" />
+            <g class="confirmed">
+              <circle cx="102" cy="68" r="16" />
+              <path d="m95 68 5 5 9-10" pathLength="1" />
+            </g>
+          </svg>
+        </div>
+        <div id="identity">
+          <h1 id="site">Current tab</h1>
+          <p id="description"></p>
+        </div>
+        <button id="bridge-toggle" aria-describedby="description" disabled>Share this tab</button>
       </section>
       <section id="others" hidden>
         <div class="row">
@@ -62,7 +93,15 @@
           <h1>Settings</h1>
           <button id="done">Done</button>
         </div>
-        <p>Window access includes every supported tab in this window, including new tabs.</p>
+        <div id="theme" role="group" aria-label="Theme">
+          <button data-mode="light">Light</button>
+          <button data-mode="dark">Dark</button>
+          <button data-mode="system">System</button>
+        </div>
+      </section>
+      <section>
+        <h2>Window access</h2>
+        <p>Share every supported tab in this window, including new tabs.</p>
         <button id="window" disabled>Share entire window</button>
       </section>
       <section>
