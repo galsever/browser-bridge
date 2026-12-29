@@ -32,14 +32,3 @@ export const createWebMcpController = () => ({
   handleMessage: inactive,
   handle: unavailable,
 });
-export function createAgentSetup() {
-  document.querySelector<HTMLElement>('[data-view="agents"]')?.setAttribute('hidden', '');
-  return {
-    active: false,
-    checking: false,
-    reviewingInstall: false,
-    resume: idle,
-    update: idle,
-    show: idle,
-  };
-}

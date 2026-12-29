@@ -139,6 +139,16 @@ export async function emitUiStateForPort(
       ...(state.nativeUpdateFailed === true ? { nativeUpdateFailed: true } : {}),
       daemonProxy: state.daemonProxy,
       currentTab,
+      ...(leanBuild &&
+      state.enabledWindow?.tabId &&
+      state.enabledWindow.windowId === currentTab?.windowId
+        ? {
+            sharedTabIds: [
+              state.enabledWindow.tabId,
+              ...(state.enabledWindow.additionalTabIds ?? []),
+            ],
+          }
+        : {}),
       accessSettings: state.accessSettings,
       otherEnabledWindows: getOtherEnabledWindows(
         state,

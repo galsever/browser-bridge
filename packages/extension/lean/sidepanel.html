@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BBX Lean</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../assets/icon-48.png" width="23" height="23" alt="" />
+      <strong>BBX</strong>
+      <span id="connection" role="status">Connecting</span>
+      <button
+        id="settings"
+        title="Settings"
+        aria-label="Settings"
+        aria-expanded="false"
+        aria-controls="options"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+          <circle cx="8.5" cy="7" r="2.5" />
+          <circle cx="15.5" cy="17" r="2.5" />
+        </svg>
+      </button>
+    </header>
+    <p id="error" role="alert" hidden></p>
+    <p id="proxy" hidden></p>
+    <button id="retry" hidden>Reconnect</button>
+    <main>
+      <section>
+        <h1 id="site">Current tab</h1>
+        <p id="description"></p>
+        <button id="bridge-toggle" disabled>Share this tab</button>
+      </section>
+      <section id="others" hidden>
+        <div class="row">
+          <h2>Other shared tabs</h2>
+          <button id="stop-all">Stop all</button>
+        </div>
+        <div id="shared"></div>
+      </section>
+      <section id="activity">
+        <div class="row">
+          <h2>Recent activity</h2>
+          <button id="clear" hidden>Clear</button>
+        </div>
+        <div id="log"></div>
+      </section>
+    </main>
+    <div id="options" hidden>
+      <section>
+        <div class="row">
+          <h1>Settings</h1>
+          <button id="done">Done</button>
+        </div>
+        <p>Window access includes every supported tab in this window, including new tabs.</p>
+        <button id="window" disabled>Share entire window</button>
+      </section>
+      <section>
+        <h2>Agent permissions</h2>
+        <div id="permissions"></div>
+      </section>
+      <section id="other-windows" hidden>
+        <button id="stop-others">Stop sharing other windows</button>
+      </section>
+      <p id="version"></p>
+    </div>
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

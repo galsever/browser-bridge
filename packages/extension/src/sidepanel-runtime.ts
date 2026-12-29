@@ -29,6 +29,7 @@ export type UiSnapshot = {
   nativeUpdateFailed?: boolean;
   daemonProxy: DaemonProxyStatus | null;
   currentTab: SidePanelCurrentTab | null;
+  sharedTabIds?: number[];
   accessSettings?: import('./access-settings.js').AccessSettings;
   agentTabs?: import('./background-ui.js').AgentTabUiState[];
   otherEnabledWindows?: import('../../../protocol/src/window-access.js').BrowserWindowAccess[];

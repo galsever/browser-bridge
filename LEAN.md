@@ -6,14 +6,14 @@ The regular build still includes the upstream tools.
 
 ## Sharing two tabs
 
-1. In one Chrome window, open BBX on the first tab. Choose **Enable tab access**
-   in the access menu. **Enable window access** shares the entire window.
-2. Switch to the second tab and choose **Enable tab access**. The first tab
+1. In one Chrome window, open BBX on the first tab. Choose **Share this tab**.
+   The settings button also offers **Share entire window**.
+2. Switch to the second tab and choose **Share this tab**. The first tab
    stays shared. A new grant in another window replaces this window's grants.
 3. Give each client its own tab ID. Use `bbx --remote gsev call --tab <id> page.get_state`
    to check the destination. Use explicit IDs on every call when sharing a CLI session.
-4. Choose **Disable tab access** on an explicitly shared tab to revoke it, or
-   **Stop sharing all tabs** in the access menu to end the session.
+4. Choose **Stop sharing this tab** or **Stop** beside another shared tab.
+   **Stop all** ends sharing across this window.
 
 Clients share the allowed set. A working tab determines routing and provides
 no isolation between clients. Tabs opened from a shared tab and tabs created

@@ -95,6 +95,7 @@ async function stageExtension() {
       entryPoints[`${outputDirectory}/${path.basename(file, '.ts')}`] = path.join(directory, file);
     }
     for (const file of files.filter((file) => /\.(html|css)$/.test(file))) {
+      if (lean && outputDirectory === 'ui' && file.startsWith('sidepanel.')) continue;
       await copyIntoStage(path.join(directory, file), path.join(outputDirectory, file));
     }
   }
@@ -114,6 +115,17 @@ async function stageExtension() {
     for (const name of ['src/recording-export', 'src/webmcp-document', 'protocol/replay'])
       delete entryPoints[name];
     entryPoints['src/lean-hooks'] = 'packages/extension/lean/hooks.ts';
+    for (const name of [
+      'agent-setup',
+      'panel-activity',
+      'panel-controls',
+      'panel-examples',
+      'panel-wildlife',
+    ])
+      delete entryPoints[`ui/${name}`];
+    entryPoints['ui/sidepanel'] = 'packages/extension/lean/sidepanel.ts';
+    for (const ext of ['css', 'html'])
+      await copyIntoStage(`packages/extension/lean/sidepanel.${ext}`, `ui/sidepanel.${ext}`);
   }
   await build({
     absWorkingDir: repoRoot,
@@ -131,7 +143,7 @@ async function stageExtension() {
             builder.onLoad(
               {
                 filter:
-                  /[\\/](background-recording(-requests)?|background-webmcp|background-extension-update|recording-journal|page-recorder|background-har|agent-setup)\.ts$/,
+                  /[\\/](background-recording(-requests)?|background-webmcp|background-extension-update|recording-journal|page-recorder|background-har)\.ts$/,
               },
               () => ({
                 contents: "export * from '../src/lean-hooks.js';",
