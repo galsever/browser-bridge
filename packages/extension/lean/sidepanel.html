@@ -66,8 +66,12 @@
         <button id="window" disabled>Share entire window</button>
       </section>
       <section>
-        <h2>Agent permissions</h2>
-        <div id="permissions"></div>
+        <h2>Full agent access</h2>
+        <p>
+          Agents can open, switch and close shared tabs, visit other domains and read response
+          bodies and IndexedDB records. Agent tabs close when done.
+        </p>
+        <label>Max open agent tabs<input id="limit" type="number" min="1" required /></label>
       </section>
       <section id="other-windows" hidden>
         <button id="stop-others">Stop sharing other windows</button>

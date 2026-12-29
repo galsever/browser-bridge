@@ -23,6 +23,12 @@ In-flight calls may need a retry. The other explicit tabs stay shared.
 
 ## Scope
 
+Lean always enables all seven agent settings within the shared scope, even
+when an earlier build saved disabled switches. Agents can open, switch and
+close shared tabs, navigate across domains, and read response bodies and
+IndexedDB records. Agent-created tabs close when done. The maximum number of
+open agent tabs defaults to 10 and remains adjustable.
+
 Lean disables the agent installers, automatic native update and forwarding,
 session recording and replay controls, HAR export and WebMCP. Ordinary network
 inspection remains. The common protocol catalog still lists optional methods.

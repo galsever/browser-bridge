@@ -226,7 +226,7 @@ input[type='number'] {
   height: 26px;
   margin-left: auto;
 }
-#permissions {
+section p + label {
   margin-top: 8px;
 }
 #version {

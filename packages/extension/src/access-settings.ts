@@ -1,3 +1,5 @@
+import { leanBuild } from './build-features.js';
+
 export type AccessSettings = Required<import('../../../protocol/src/types.js').AccessSettings>;
 
 export function getAccessSettingsSnapshot(state: {
@@ -36,12 +38,12 @@ export function isNavigationAllowed(
 export const DEFAULT_ACCESS_SETTINGS: Readonly<AccessSettings> = Object.freeze({
   allowCreatingTabs: true,
   maxAiTabs: 10,
-  allowClosingUserTabs: false,
+  allowClosingUserTabs: leanBuild,
   allowSwitchingActiveTabs: true,
   closeAiTabsWhenDone: true,
-  allowOffDomainNavigation: false,
-  allowResponseBodyReads: false,
-  allowIndexedDBReads: false,
+  allowOffDomainNavigation: leanBuild,
+  allowResponseBodyReads: leanBuild,
+  allowIndexedDBReads: leanBuild,
 });
 
 export function isValidTabLimit(value: unknown): value is number {
@@ -55,7 +57,7 @@ export function normalizeAccessSettings(value: unknown): AccessSettings {
     const setting: unknown = Reflect.get(candidate, key);
     if (key === 'maxAiTabs') {
       if (isValidTabLimit(setting)) result[key] = setting;
-    } else if (typeof setting === 'boolean') result[key] = setting;
+    } else if (!leanBuild && typeof setting === 'boolean') result[key] = setting;
   }
   return result;
 }

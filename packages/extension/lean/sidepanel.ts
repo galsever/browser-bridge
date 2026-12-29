@@ -1,4 +1,4 @@
-import { normalizeAccessSettings, type AccessSettings } from '../src/access-settings.js';
+import { normalizeAccessSettings, isValidTabLimit } from '../src/access-settings.js';
 import { getAccessRequestDetail } from '../src/sidepanel-helpers.js';
 import {
   connectSidepanelPort,
@@ -34,36 +34,18 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && main.hidden) showSettings(false);
 });
 
-const labels: Record<keyof AccessSettings, string> = {
-  allowCreatingTabs: 'Open new tabs',
-  maxAiTabs: 'Max open tabs',
-  closeAiTabsWhenDone: 'Close agent tabs when done',
-  allowClosingUserTabs: 'Close tabs I opened',
-  allowSwitchingActiveTabs: 'Switch active tabs',
-  allowOffDomainNavigation: 'Navigate to other domains',
-  allowResponseBodyReads: 'Read response bodies',
-  allowIndexedDBReads: 'Read IndexedDB records',
+const limit = el('limit') as HTMLInputElement;
+limit.onchange = () => {
+  const maxAiTabs = limit.valueAsNumber;
+  if (!isValidTabLimit(maxAiTabs)) {
+    limit.value = String(normalizeAccessSettings(snapshot?.accessSettings).maxAiTabs);
+    return;
+  }
+  port.postMessage({
+    type: 'access.settings.update',
+    settings: normalizeAccessSettings({ maxAiTabs }),
+  });
 };
-const controls = new Map<keyof AccessSettings, HTMLInputElement>();
-for (const key of Object.keys(labels) as (keyof AccessSettings)[]) {
-  const label = document.createElement('label');
-  const input = document.createElement('input');
-  input.type = key === 'maxAiTabs' ? 'number' : 'checkbox';
-  input.min = '1';
-  input.onchange = () => {
-    const value = key === 'maxAiTabs' ? input.valueAsNumber : input.checked;
-    const current = normalizeAccessSettings(snapshot?.accessSettings);
-    if (typeof value === 'number' && (!Number.isSafeInteger(value) || value < 1)) {
-      input.value = String(current.maxAiTabs);
-      return;
-    }
-    port.postMessage({ type: 'access.settings.update', settings: { ...current, [key]: value } });
-  };
-  controls.set(key, input);
-  if (key === 'maxAiTabs') label.append(labels[key], input);
-  else label.append(input, labels[key]);
-  el('permissions').append(label);
-}
 
 function updateButtons() {
   const tab = snapshot?.currentTab;
@@ -207,10 +189,10 @@ function render(state: UiSnapshot) {
       : derived
         ? 'This tab inherits access. Stopping ends sharing for this window.'
         : tab.enabled
-          ? 'Shared with connected agents.'
+          ? 'Connected agents have full access to this tab.'
           : tab.restricted
             ? 'Chrome blocks access to this page.'
-            : 'Agents can also use tabs opened from here and tabs they create.';
+            : 'Give agents full access to this tab, tabs opened from here and tabs they create.';
   el('description').textContent =
     (tab?.accessRequested ? getAccessRequestDetail(tab.accessRequestContext) + ' ' : '') +
     description +
@@ -233,13 +215,8 @@ function render(state: UiSnapshot) {
     chrome.runtime.getManifest().version +
     ' · Host ' +
     (state.nativeHostVersion ?? 'offline');
-  const values = normalizeAccessSettings(state.accessSettings);
-  for (const [key, input] of controls) {
-    if (key === 'maxAiTabs') {
-      input.parentElement!.hidden = !values.allowCreatingTabs;
-      if (document.activeElement !== input) input.value = String(values[key]);
-    } else input.checked = values[key];
-  }
+  if (document.activeElement !== limit)
+    limit.value = String(normalizeAccessSettings(state.accessSettings).maxAiTabs);
   renderShared(state);
   renderActivity(state);
 }

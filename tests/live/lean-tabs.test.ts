@@ -36,6 +36,22 @@ test(
     await waitForPanel("toggle.textContent==='Share this tab' && !toggle.disabled");
     await click('#settings');
     assert.equal(await h.uiEvaluate("document.querySelector('#options').hidden"), false);
+    const permissions =
+      await h.uiEvaluate(`(await import('../src/access-settings.js')).normalizeAccessSettings({
+      allowCreatingTabs:false, allowClosingUserTabs:false, allowSwitchingActiveTabs:false,
+      allowOffDomainNavigation:false, allowResponseBodyReads:false, allowIndexedDBReads:false,
+      closeAiTabsWhenDone:false, maxAiTabs:6
+    })`);
+    assert.deepEqual(permissions, {
+      allowCreatingTabs: true,
+      allowClosingUserTabs: true,
+      allowSwitchingActiveTabs: true,
+      allowOffDomainNavigation: true,
+      allowResponseBodyReads: true,
+      allowIndexedDBReads: true,
+      closeAiTabsWhenDone: true,
+      maxAiTabs: 6,
+    });
     await click('#done');
     await click('#bridge-toggle');
     await waitForPanel("toggle.textContent==='Stop sharing this tab'");
