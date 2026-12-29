@@ -38,6 +38,7 @@ type SidepanelCurrentTab = {
   url: string;
   enabled: boolean;
   accessScope?: 'tab';
+  sharedTabCount?: number;
   accessRequested: boolean;
   restricted: boolean;
 };
@@ -1045,9 +1046,18 @@ test('access options show defaults, update settings and enable only this tab', a
     const sync = createSidepanelStateSync(true);
     assert.ok(sync.state.currentTab);
     sync.state.currentTab.accessScope = 'tab';
+    sync.state.currentTab.sharedTabCount = 2;
     pair.left.dispatchMessage(sync);
     assert.equal(document.getElementById('bridge-toggle')?.textContent, 'Disable tab access');
     assert.equal(document.getElementById('agent-status')?.textContent, 'Tab access enabled');
+    assert.equal(document.getElementById('disable-all-tabs')?.hidden, false);
+    (document.getElementById('bridge-toggle') as HTMLButtonElement).click();
+    assert.deepEqual(pair.left.postedMessages.at(-1), {
+      type: 'scope.set_enabled',
+      tabId: 41,
+      enabled: false,
+      scope: 'tab',
+    });
     assert.equal(
       (document.getElementById('enable-tab-access') as HTMLButtonElement).disabled,
       true

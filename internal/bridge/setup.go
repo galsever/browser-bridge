@@ -84,6 +84,9 @@ func installCollectStatus(scope installScope) object {
 }
 
 func installStatusWithFailures(scope installScope, failures map[string]bool) object {
+	if leanBuild {
+		return object{"scope": value("global"), "mcpClients": value([]object{}), "skillTargets": value([]object{})}
+	}
 	mcpClients, skillTargets := []object{}, []object{}
 	for _, target := range installAgentNames {
 		detected := installAgentDetected(target, scope)
@@ -149,6 +152,9 @@ func installStatusWithFailures(scope installScope, failures map[string]bool) obj
 }
 
 func setupInstall(c config, params object) (object, error) {
+	if leanBuild {
+		return nil, errors.New("agent installers are disabled in BBX Lean")
+	}
 	action := params.text("action")
 	if _, present := params["action"]; !present || string(params["action"]) == "null" {
 		action = "install"
@@ -441,11 +447,17 @@ func handleSetupCommand(ctx context.Context, c config, args []string) (bool, err
 	case "install":
 		return true, installNativeCommand(ctx, c, args[1:])
 	case "uninstall":
+		if leanBuild {
+			return true, errors.New("use bbx install --uninstall to remove native registration")
+		}
 		if len(args) > 1 {
 			return true, errors.New("usage: bbx uninstall")
 		}
 		return true, installUninstallAll(ctx, c)
 	case "install-mcp", "install-skill":
+		if leanBuild {
+			return true, errors.New("agent installers are disabled in BBX Lean")
+		}
 		skill := args[0] == "install-skill"
 		scope, targets, err := installParseAgentArgs(args[1:], skill)
 		if err != nil {

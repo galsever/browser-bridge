@@ -81,6 +81,7 @@ export type CurrentTabState = {
   url: string;
   enabled: boolean;
   accessScope?: 'tab';
+  sharedTabCount?: number;
   accessRequested: boolean;
   restricted: boolean;
   accessRequestContext?: AccessRequestContext;

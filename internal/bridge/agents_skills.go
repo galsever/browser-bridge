@@ -217,6 +217,9 @@ func installReadSkillMetadata(path string) (installSkillMetadata, bool, error) {
 // Refresh only existing user installations, using a recorded owner rather
 // than adding ownership for each client that shares a skill directory.
 func refreshManagedSkills(c config) map[string]bool {
+	if leanBuild {
+		return nil
+	}
 	policy, err := updateReadPolicy(c)
 	if c.remote || err != nil || policy != "compatible" || version == "0.0.0-dev" {
 		return nil

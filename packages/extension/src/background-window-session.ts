@@ -37,6 +37,7 @@ export type WindowSessionControllerDeps = {
     grant?: import('./background-access.js').EnabledWindowState | null
   ) => Promise<void>;
   ensureContentScript?: (tabId: number) => Promise<void>;
+  clearRevokedTab?: (tabId: number) => Promise<void>;
   clearWindowBridgeState: (
     windowId: number,
     grant?: import('./background-access.js').EnabledWindowState
@@ -197,7 +198,10 @@ missed by the cleanup, so moves out of this window stay tracked until the end. *
       url: tab.url,
       enabled: isGrantedTab(state, tab.id, tab.windowId),
       ...(state.enabledWindow?.windowId === tab.windowId && state.enabledWindow.tabId !== undefined
-        ? { accessScope: 'tab' as const }
+        ? {
+            accessScope: 'tab' as const,
+            sharedTabCount: 1 + (state.enabledWindow.additionalTabIds?.length ?? 0),
+          }
         : {}),
       accessRequested: state.requestedAccessWindowId === tab.windowId,
       restricted: deps.isRestrictedAutomationUrl(tab.url),
@@ -492,6 +496,34 @@ while Chrome is answering this. */
     }
   }
 
+  async function removeSharedTab(tabId: number): Promise<boolean> {
+    const grant = state.enabledWindow;
+    if (!grant?.tabId || !grant.additionalTabIds?.length) return false;
+    const ids = [grant.tabId, ...grant.additionalTabIds];
+    if (!ids.includes(tabId)) return false;
+    const [primary, ...rest] = ids.filter((id) => id !== tabId);
+    // Derived tabs have no parent provenance. Expire them on any revocation.
+    const revoked = new Set([tabId]);
+    for (const id of Object.keys({ ...state.aiCreatedTabs, ...state.inheritedTabs }).map(Number)) {
+      if (!ids.includes(id) && isGrantedTab(state, id, grant.windowId)) revoked.add(id);
+    }
+    state.enabledWindow = {
+      windowId: grant.windowId,
+      title: primary === grant.tabId ? grant.title : '',
+      tabId: primary,
+      ...(rest.length ? { additionalTabIds: rest } : {}),
+      enabledAt: Math.max(Date.now(), grant.enabledAt + 1),
+      captureOwner: getCaptureOwner(grant),
+    };
+    await Promise.all([
+      persistEnabledWindow(),
+      ...Array.from(revoked, (id) => deps.clearRevokedTab?.(id)),
+    ]);
+    await deps.refreshActionIndicators();
+    await deps.emitUiState();
+    return true;
+  }
+
   async function applyWindowEnabledState(
     windowId: number,
     title: string,
@@ -502,8 +534,18 @@ while Chrome is answering this. */
     if (enabled || state.requestedAccessWindowId === windowId) clearRequestedAccessWindow();
     const previousAccess = state.enabledWindow;
     const tabId = context?.scope === 'tab' ? context.tabId : undefined;
+    const shared =
+      previousAccess?.windowId === windowId &&
+      previousAccess.tabId !== undefined &&
+      tabId !== undefined;
+    if (!enabled && tabId !== undefined) {
+      if (!shared || !isGrantedTab(state, tabId, windowId)) return;
+      if (await removeSharedTab(tabId)) return;
+    }
+    const adding = shared && enabled && previousAccess.tabId !== tabId;
+    if (adding && previousAccess.additionalTabIds?.includes(tabId)) return;
     const renews = previousAccess?.windowId === windowId && previousAccess.tabId === tabId;
-    const access = {
+    const access: import('./background-access.js').EnabledWindowState = {
       windowId,
       title,
       enabledAt: Math.max(Date.now(), (previousAccess?.enabledAt ?? 0) + 1),
@@ -512,7 +554,7 @@ while Chrome is answering this. */
       ...(renews ? { captureOwner: getCaptureOwner(previousAccess) } : {}),
     };
     const previousWindowId = previousAccess?.windowId ?? null;
-    const isSwitch = enabled && previousWindowId !== null && !renews;
+    const isSwitch = enabled && previousWindowId !== null && !renews && !adding;
     const isActiveDisable = !enabled && previousWindowId === windowId;
     const cleanupErrors: unknown[] = [];
 
@@ -531,6 +573,10 @@ while Chrome is answering this. */
     }
 
     if (enabled && cleanupErrors.length === 0) {
+      if (adding) {
+        access.enabledAt = previousAccess.enabledAt;
+        access.captureOwner = getCaptureOwner(previousAccess);
+      }
       pendingAccess = access;
       // Renewing access to a tab keeps what it logged so far.
       await preparePages(access, access.tabId === undefined || !state.enabledWindow);
@@ -539,7 +585,16 @@ while Chrome is answering this. */
       const found = await hasTarget(access);
       pendingAccess = null;
       pendingTabs.clear();
-      if (found) state.enabledWindow = access;
+      if (found && adding && sameWindowGrant(previousAccess, state.enabledWindow)) {
+        Object.assign(access, previousAccess, {
+          additionalTabIds: [...(previousAccess.additionalTabIds ?? []), tabId],
+        });
+        state.enabledWindow = access;
+      } else if (found && !adding) {
+        if (renews && previousAccess.additionalTabIds)
+          access.additionalTabIds = previousAccess.additionalTabIds;
+        state.enabledWindow = access;
+      }
       // Otherwise access is off, unless it was already on for the same target,
       // and the pages that were prepared have to stop capturing.
       else if (!state.enabledWindow) await endAccess(windowId, async () => {});
@@ -645,11 +700,14 @@ while Chrome is answering this. */
     for (const notice of lookups) notice(tabId, removeInfo);
     if (
       state.enabledWindow &&
-      (removeInfo.isWindowClosing || state.enabledWindow.tabId === tabId) &&
+      (removeInfo.isWindowClosing ||
+        state.enabledWindow.tabId === tabId ||
+        state.enabledWindow.additionalTabIds?.includes(tabId)) &&
       removeInfo.windowId === state.enabledWindow.windowId
     ) {
       await enqueueWindowTransition(async () => {
         if (state.enabledWindow?.windowId !== removeInfo.windowId) return;
+        if (!removeInfo.isWindowClosing && (await removeSharedTab(tabId))) return;
         if (!removeInfo.isWindowClosing && state.enabledWindow.tabId !== tabId) return;
         const access = state.enabledWindow;
         await endAccess(access.windowId, async () => {

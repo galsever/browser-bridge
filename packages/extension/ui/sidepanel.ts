@@ -67,6 +67,7 @@ const toggleButton = document.getElementById('bridge-toggle') as HTMLButtonEleme
 const accessOptions = document.getElementById('access-options') as HTMLDetailsElement;
 const accessOptionsToggle = document.getElementById('access-options-toggle') as HTMLElement;
 const enableTabAccess = document.getElementById('enable-tab-access') as HTMLButtonElement;
+const disableAllTabs = document.getElementById('disable-all-tabs') as HTMLButtonElement;
 const tabLimit = document.getElementById('tab-limit') as HTMLLabelElement;
 const maxAiTabsInput = document.getElementById('max-ai-tabs') as HTMLInputElement;
 let maxAiTabs = DEFAULT_ACCESS_SETTINGS.maxAiTabs;
@@ -486,12 +487,13 @@ async function connectSidepanelPort(): Promise<void> {
 startNativeConnectionCheck();
 void connectSidepanelPort();
 
-function setAccess(scope?: 'tab'): void {
+function setAccess(scope?: 'tab' | 'stop-all'): void {
   if (!currentTabState || toggleButton.dataset.pending === 'true') {
     return;
   }
 
-  const pendingEnabled = scope === 'tab' || !currentTabState.enabled;
+  const pendingEnabled = scope !== 'stop-all' && (scope === 'tab' || !currentTabState.enabled);
+  const tabOnly = scope === 'tab' || (!scope && currentTabState.accessScope === 'tab');
   accessOptions.open = false;
   toggleButton.dataset.pending = 'true';
   toggleButton.textContent = pendingEnabled ? 'Enabling\u2026' : 'Disabling\u2026';
@@ -511,12 +513,13 @@ function setAccess(scope?: 'tab'): void {
     type: 'scope.set_enabled',
     tabId: currentTabState.tabId,
     enabled: pendingEnabled,
-    ...(scope ? { scope } : {}),
+    ...(tabOnly ? { scope: 'tab' } : {}),
   });
 }
 
 toggleButton.addEventListener('click', () => setAccess());
 enableTabAccess.addEventListener('click', () => setAccess('tab'));
+disableAllTabs.addEventListener('click', () => setAccess('stop-all'));
 function saveAccessSettings(): void {
   tabLimit.hidden = !accessSettingInputs.allowCreatingTabs.checked;
   port.postMessage({
@@ -754,6 +757,7 @@ function renderCurrentTab(currentTab: SidePanelCurrentTab | null): void {
   }
 
   const view = getSidepanelCurrentTabView(currentTab);
+  disableAllTabs.hidden = (currentTab?.sharedTabCount ?? 0) < 2;
   enableTabAccess.disabled =
     !currentTab ||
     currentTab.restricted ||

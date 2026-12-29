@@ -236,6 +236,13 @@ func handleConfigCommand(c config, args []string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	if leanBuild {
+		if args[0] == "set" && args[2] != "off" {
+			return errors.New("BBX Lean does not support automatic updates")
+		}
+		fmt.Println("off")
+		return nil
+	}
 	policy := settings.text("autoUpdate")
 	if policy == "" {
 		policy = "off"

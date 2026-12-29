@@ -33,6 +33,7 @@ export type SidepanelCurrentTab = {
   url: string;
   enabled: boolean;
   accessScope?: 'tab';
+  sharedTabCount?: number;
   accessRequested: boolean;
   restricted: boolean;
   accessRequestContext?: import('./background-state.js').AccessRequestContext | null;
@@ -686,7 +687,9 @@ export function getSidepanelCurrentTabView(
       ? currentTab.accessScope === 'tab'
         ? 'Disable tab access'
         : 'Disable window access'
-      : 'Enable window access',
+      : currentTab.accessScope === 'tab'
+        ? 'Enable tab access'
+        : 'Enable window access',
     buttonDisabled: !currentTab.url,
     buttonEnabled: currentTab.enabled,
     attention: currentTab.accessRequested && !currentTab.enabled,
@@ -720,11 +723,19 @@ export function getSidepanelAgentStatusView(
       title: currentTab.accessScope === 'tab' ? 'Tab access enabled' : 'Window access enabled',
       detail:
         currentTab.accessScope === 'tab'
-          ? 'Agents can access this tab, tabs opened from it and tabs they create.'
+          ? (currentTab.sharedTabCount ?? 0) > 1
+            ? `${currentTab.sharedTabCount} tabs shared. Disabling this tab keeps other explicitly shared tabs available. Linked and agent-created tabs lose access.`
+            : 'Agents can access this tab, tabs opened from it and tabs they create.'
           : 'Agents can access every tab in this window.',
     };
   }
 
+  if (currentTab.accessScope === 'tab') {
+    return {
+      title: 'This tab is private',
+      detail: 'Share this tab alongside the tabs already shared in this window.',
+    };
+  }
   if (currentTab.accessRequested) {
     return {
       title: 'Window access requested',

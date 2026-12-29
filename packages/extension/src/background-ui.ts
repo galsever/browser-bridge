@@ -1,3 +1,4 @@
+import { leanBuild } from './build-features.js';
 export type CurrentTabState = import('./background-state.js').CurrentTabState;
 export type ExtensionState = import('./background-state.js').ExtensionState;
 export type ResolvedTabTarget = import('./background-state.js').ResolvedTabTarget;
@@ -301,7 +302,7 @@ export async function handleUiMessage(
           url: tabState.url,
           ...(message.scope === 'tab' ? { scope: 'tab' } : {}),
         });
-        if (message.enabled === true && message.scope === 'tab') {
+        if (message.enabled === true && message.scope === 'tab' && tabState.accessScope !== 'tab') {
           await deps.moveAgentToTab?.(tabState.tabId);
         }
       } else {
@@ -327,7 +328,7 @@ export async function handleUiMessage(
     return;
   }
 
-  if (message?.type === 'setup.install') {
+  if (!leanBuild && message?.type === 'setup.install') {
     await deps.handleSetupInstallAction(message);
   }
 }

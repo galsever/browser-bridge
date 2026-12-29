@@ -7,6 +7,7 @@ export type SidePanelCurrentTab = {
   url: string;
   enabled: boolean;
   accessScope?: 'tab';
+  sharedTabCount?: number;
   accessRequested: boolean;
   restricted: boolean;
   accessRequestContext?: import('./background-state.js').AccessRequestContext;

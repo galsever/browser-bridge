@@ -112,6 +112,39 @@ test('tab-only grants instrument and enable only the selected tab and survive wo
   assert.equal(cleaned, 1);
 });
 
+test('sharing another tab preserves routing and revoking one keeps the other available', async () => {
+  const { controller, deps, state, updates, startWorker } = createUpdateHarness();
+  const context = (tabId: number) => ({
+    tabId,
+    url: 'https://example.com/',
+    scope: 'tab' as const,
+  });
+  const cleared: number[] = [];
+  deps.clearRevokedTab = async (id) => {
+    cleared.push(id);
+  };
+  await controller.setWindowEnabled(7, 'A', true, context(41));
+  const epoch = state.enabledWindow?.enabledAt;
+  await controller.setWindowEnabled(7, 'B', true, context(42));
+  assert.equal(state.enabledWindow?.enabledAt, epoch);
+  assert.equal(state.enabledWindow?.tabId, 41);
+  const restored = startWorker().controller;
+  await restored.restoreEnabledWindow();
+  for (const id of [41, 42, 43]) assert.equal((await restored.getTabState(id))?.enabled, id !== 43);
+  await restored.setWindowEnabled(7, 'B', false, context(42));
+  assert.equal((await restored.getTabState(41))?.enabled, true);
+  assert.equal((await restored.getTabState(42))?.enabled, false);
+  await restored.setWindowEnabled(7, 'B', true, context(42));
+  await restored.handleTabRemoved(41, { windowId: 7, isWindowClosing: false });
+  assert.equal((await restored.getTabState(42))?.enabled, true);
+  assert.equal((await restored.getTabState(41))?.enabled, false);
+  assert.deepEqual(cleared, [42, 41]);
+  assert.ok(!updates.includes(false));
+  await restored.setWindowEnabled(7, 'B', false, context(42));
+  assert.equal(updates.at(-1), false);
+  assert.equal(normalizeStoredEnabledWindow({ windowId: 7, additionalTabIds: [42] }), null);
+});
+
 test('cleanup failures finish revocation and never grant access to a replacement window', async () => {
   for (const mode of ['disable', 'switch', 'startup', 'closed'] as const) {
     const { chromeObj, controller, state, deps, updates, windows, injected } =

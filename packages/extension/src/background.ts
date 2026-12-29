@@ -155,6 +155,7 @@ import { createFocusReturnTracker } from './background-focus-return.js';
 import { createIdleTabSweeper, idleCloseLogEntry } from './background-idle-tabs.js';
 import { createAgentTabGroupController } from './background-agent-groups.js';
 import { createWebMcpController } from './background-webmcp.js';
+import { excludedMethod, leanBuild } from './build-features.js';
 import { createEmulationController } from './background-emulation.js';
 import { DEVELOPMENT_AUTO_RELOAD, SOURCE_DIGEST } from './build-info.js';
 import {
@@ -584,6 +585,7 @@ const clearWindowBridgeState = async (
     grant?.tabId !== undefined
       ? new Set([
           grant.tabId,
+          ...(grant.additionalTabIds ?? []),
           ...Object.entries({ ...state.aiCreatedTabs, ...state.inheritedTabs })
             .filter(
               ([, owner]) => owner.windowId === windowId && owner.enabledAt === grant.enabledAt
@@ -664,6 +666,10 @@ const {
   primeTabConsoleCapture,
   ensureContentScript,
   clearWindowBridgeState,
+  clearRevokedTab: async (id) => {
+    navigationWaits.handleTabRemoved(id);
+    await clearTabBridgeState(id);
+  },
   clearStrayTabs: tabCleanupController.clearStrayTabs,
   cancelNavigationWaitsForWindow: (windowId) => navigationWaits.cancelWindow(windowId),
   appendActionLogEntry: (entry) => appendActionLogEntry(entry),
@@ -941,7 +947,7 @@ const {
   retryNativeConnection,
   syncNativeReconnectSchedule,
 } = createNativeConnectionController(state, chrome, {
-  extensionUpdateChecks: !DEVELOPMENT_AUTO_RELOAD,
+  extensionUpdateChecks: !leanBuild && !DEVELOPMENT_AUTO_RELOAD,
   scheduleIdleReconnect: (delayMs) => {
     void chrome.alarms
       .create(NATIVE_SETUP_RETRY_ALARM, { delayInMinutes: delayMs / 60_000 })
@@ -1597,6 +1603,8 @@ function attachTabRouting(request: BridgeRequest, response: BridgeResponse): Bri
 /** Resolve one bridge request into a structured response. */
 async function dispatchBridgeRequest(request: BridgeRequest): Promise<BridgeResponse> {
   requestLifetimes.guard(request.id, request.meta?.deadline_ms)();
+  if (excludedMethod(request.method))
+    throw new BridgeError(ERROR_CODES.INVALID_REQUEST, 'Unavailable in BBX Lean');
   if (request.method === 'viewport.resize') {
     const target = await resolveRequestTarget(request);
     if (emulation.status(target.tabId).pendingReset.includes('device'))

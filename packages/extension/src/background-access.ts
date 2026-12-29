@@ -35,6 +35,7 @@ export type EnabledWindowState = {
   title: string;
   enabledAt: number;
   tabId?: number;
+  additionalTabIds?: number[];
   /** Kept when access is renewed, which changes `enabledAt`. */
   captureOwner?: number;
 };
@@ -46,7 +47,12 @@ export function getCaptureOwner(grant: EnabledWindowState): number {
 
 export function isGrantedTab(
   state: {
-    enabledWindow: { windowId: number; enabledAt?: number; tabId?: number } | null;
+    enabledWindow: {
+      windowId: number;
+      enabledAt?: number;
+      tabId?: number;
+      additionalTabIds?: number[];
+    } | null;
     aiCreatedTabs?: Record<string, { windowId: number; enabledAt: number }>;
     inheritedTabs?: Record<string, { windowId: number; enabledAt: number }>;
   },
@@ -55,7 +61,8 @@ export function isGrantedTab(
 ): boolean {
   const grant = state.enabledWindow;
   if (!grant || grant.windowId !== windowId) return false;
-  if (grant.tabId === undefined || grant.tabId === tabId) return true;
+  if (grant.tabId === undefined || grant.tabId === tabId || grant.additionalTabIds?.includes(tabId))
+    return true;
   return [state.aiCreatedTabs?.[String(tabId)], state.inheritedTabs?.[String(tabId)]].some(
     (owner) => owner?.windowId === windowId && owner.enabledAt === grant.enabledAt
   );
@@ -96,8 +103,21 @@ export function normalizeStoredEnabledWindow(
   )
     return null;
 
+  const extra = candidate.additionalTabIds;
+  if (
+    extra !== undefined &&
+    (candidate.tabId === undefined ||
+      !Array.isArray(extra) ||
+      !extra.every(
+        (id: unknown) => Number.isSafeInteger(id) && Number(id) > 0 && id !== candidate.tabId
+      ))
+  )
+    return null;
   return {
     windowId,
+    ...(Array.isArray(extra) && extra.length
+      ? { additionalTabIds: [...new Set(extra.map(Number))] }
+      : {}),
     title: typeof candidate.title === 'string' ? candidate.title : '',
     enabledAt: Number(candidate.enabledAt) || now(),
     ...(Number.isSafeInteger(candidate.tabId) && Number(candidate.tabId) > 0

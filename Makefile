@@ -59,6 +59,12 @@ clean: ## Remove build output, coverage, and generated npm hashes
 
 build: build-extension build-native ## Build the unpacked extension and local Go executable
 
+.PHONY: build-lean
+build-lean: export CGO_ENABLED = 0
+build-lean: generate-protocol sync-version ## Build the standalone lean fork in dist/lean
+	"$(NODE)" scripts/package-extension.mjs --lean
+	$(GO) build -trimpath -tags=bbxlean,nethttpomithttp2,purego -gcflags=all=-l -ldflags="-s -w -funcalign=8 $(DEVELOPMENT_LDFLAGS)" -o dist/lean/bbx$(EXE) ./cmd/bbx
+
 build-extension: sync-version ## Compile the unpacked extension with source maps
 	"$(NODE)" scripts/package-extension.mjs --build-only
 

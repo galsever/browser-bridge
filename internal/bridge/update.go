@@ -554,6 +554,9 @@ func handleUpdateCommand(ctx context.Context, c config, args []string) (bool, er
 	if len(args) == 0 || args[0] != "update" {
 		return false, nil
 	}
+	if leanBuild {
+		return true, errors.New("BBX Lean is updated by rebuilding the fork")
+	}
 	if c.remote {
 		return true, errors.New("native update commands only manage the local installation")
 	}
@@ -596,6 +599,9 @@ func handleUpdateCommand(ctx context.Context, c config, args []string) (bool, er
 }
 
 func nativeUpdateStatus(c config) (object, error) {
+	if leanBuild {
+		return object{"autoUpdate": value("off")}, nil
+	}
 	result := object{"runtime": value("go"), "runningVersion": value(version), "configured": value(false), "managed": value(false)}
 	// Installers can use a checksum-verified bootstrap for read-only profile
 	// discovery, without duplicating browser paths or requiring Node/Python.
@@ -669,6 +675,9 @@ func nativeUpdateStatus(c config) (object, error) {
 }
 
 func updateReadPolicy(c config) (string, error) {
+	if leanBuild {
+		return "off", nil
+	}
 	if env, exists := os.LookupEnv("BBX_AUTO_UPDATE"); exists {
 		if env != "off" && env != "compatible" {
 			return "", errors.New("auto-update policy must be off or compatible")
@@ -705,6 +714,9 @@ func updateReadPolicy(c config) (string, error) {
 func updateCompatibleNative(ctx context.Context, c config, extensionVersion string, supportedVersions []string) (object, error) {
 	unchanged := func(reason string) object {
 		return object{"updated": value(false), "reason": value(reason), "previousVersion": value(version)}
+	}
+	if leanBuild {
+		return unchanged("disabled"), nil
 	}
 	if c.remote {
 		return unchanged("remote_destination"), nil
@@ -774,6 +786,9 @@ func updateCompatibleNative(ctx context.Context, c config, extensionVersion stri
 // Management and self-test commands stay in the current executable so a damaged
 // active payload can be diagnosed or repaired from the untouched bootstrap.
 func forwardNativeUpdate(ctx context.Context, c config, args []string) (bool, error) {
+	if leanBuild {
+		return false, nil
+	}
 	if len(args) > 0 && (args[0] == "update" || args[0] == "--self-test" || args[0] == "install-self") {
 		return false, nil
 	}

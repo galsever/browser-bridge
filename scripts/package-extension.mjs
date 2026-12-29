@@ -11,12 +11,13 @@ import { createZipArchive } from './extension-zip.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const distDir = path.join(repoRoot, 'dist');
+const lean = process.argv.includes('--lean');
+const distDir = path.join(repoRoot, 'dist', lean ? 'lean' : '');
 const stagingDir = path.join(distDir, 'ext');
 const manifestPath = path.join(repoRoot, 'manifest.json');
 const buildOnly = process.argv.includes('--build-only');
 
-/** @typedef {{ version: string, version_name?: string, minimum_chrome_version: string, icons?: Record<string, string> }} ExtensionManifest */
+/** @typedef {{ name: string, version: string, version_name?: string, minimum_chrome_version: string, icons?: Record<string, string> }} ExtensionManifest */
 
 /**
  * Third-party packages bundled into the extension. The extension build does
@@ -38,6 +39,7 @@ const VENDORED_MODULES = [
 
 const manifest = /** @type {ExtensionManifest} */ (await readJson(manifestPath));
 manifest.version = resolveVersion({ root: repoRoot }).version;
+if (lean) manifest.name = 'BBX Lean';
 
 await verifyManifestAssets(manifest);
 await stageExtension();
@@ -108,15 +110,35 @@ async function stageExtension() {
   )) {
     entryPoints[`protocol/${path.basename(file, '.ts')}`] = path.join(protocolDirectory, file);
   }
+  if (lean) {
+    for (const name of ['src/recording-export', 'src/webmcp-document', 'protocol/replay'])
+      delete entryPoints[name];
+    entryPoints['src/lean-hooks'] = 'packages/extension/lean/hooks.ts';
+  }
   await build({
     absWorkingDir: repoRoot,
     entryPoints,
+    define: { BBX_LEAN: String(lean) },
+    minifyWhitespace: lean,
+    minifySyntax: lean,
     outdir: stagingDir,
     bundle: false,
     plugins: [
       {
         name: 'flatten-protocol-imports',
         setup(builder) {
+          if (lean) {
+            builder.onLoad(
+              {
+                filter:
+                  /[\\/](background-recording(-requests)?|background-webmcp|background-extension-update|recording-journal|page-recorder|background-har|agent-setup)\.ts$/,
+              },
+              () => ({
+                contents: "export * from '../src/lean-hooks.js';",
+                loader: 'js',
+              })
+            );
+          }
           builder.onLoad(
             { filter: /packages[\\/]extension[\\/].*\.ts$/ },
             async ({ path: source }) => {

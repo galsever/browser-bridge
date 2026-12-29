@@ -14,6 +14,7 @@ import type {
   InputExecutionMode,
 } from '../../../protocol/src/types.js';
 import { isRestrictedAutomationUrl } from './background-routing.js';
+import { excludedMethod } from './build-features.js';
 import { isTabBoundMethod } from './background-tab-bound.js';
 import {
   NATIVE_INPUT_METHODS,
@@ -191,6 +192,7 @@ export async function discoverRuntimeCapabilities(
       status,
       reason,
     });
+    if (excludedMethod(method)) return answer('unavailable', 'excluded_from_build');
     if (!entry.tab && !method.startsWith('tabs.')) return answer('unknown', 'not_tab_scoped');
     if (restricted && !method.startsWith('tabs.') && !method.startsWith('navigation.'))
       return answer('unavailable', 'restricted_page');
